@@ -31,9 +31,8 @@ class QuickSettingsBrightnessService : BaseTileService() {
         get() = applicationContext.contentResolver
 
     override fun onClick() {
-        val percentage = getBrightnessPercentage()
         if (canWriteSettings) {
-            setBrightnessToggle(getBrightnessClass(getCurrentBrightness().toInt()))
+            setBrightnessToggle(getBrightnessClass(getBrightnessPercentage()))
         }
 
         updateUi()
@@ -56,33 +55,20 @@ class QuickSettingsBrightnessService : BaseTileService() {
         super.onStopListening()
     }
 
-    override fun onTileRemoved() {
-        Log.d(TAG, "onTileRemoved")
-    }
-
     override fun updateUi() {
         with(qsTile) {
-//            val percentage = getBrightnessPercentage()
-            val percentage = getCurrentBrightness().toInt()
-            setBrightnessTile(this, percentage)
+            setBrightnessTile(this, getBrightnessPercentage())
             updateTile()
         }
     }
 
     private fun getBrightnessPercentage(): Int {
         val rawBrightness = getCurrentBrightness()
-        val gamma = BrightnessUtils.convertLinearToGamma(rawBrightness) //to min???
-//        val gamma = BrightnessUtils.convertRawToPercentagePixel(rawBrightness)
-        val percentage = (gamma.toFloat() - 0f) / (BrightnessUtils.GAMMA_SPACE_MAX.toFloat() - 0f)
-//        val percentage = gamma.toPercentValue(BrightnessUtils.GAMMA_SPACE_MAX)
-        Log.d(TAG, "rawBrightness / perc: $rawBrightness / $percentage% | new: $gamma")
+        val gamma = BrightnessUtils.convertLinearToGamma(rawBrightness)
+        val percentage = gamma.toPercentValue(BrightnessUtils.GAMMA_SPACE_MAX)
+        Log.d(TAG, "rawBrightness: $rawBrightness | gamma: $gamma | percentage: $percentage%")
 
-        return when (rawBrightness.toInt()) {
-            in 0..3 -> 10
-            in 4..15 -> 65
-            else -> 95
-        }
-//        return gamma.toInt()
+        return percentage
     }
 
     private fun setBrightnessTile(tile: Tile, percentage: Int) {
@@ -114,24 +100,17 @@ class QuickSettingsBrightnessService : BaseTileService() {
                 Settings.System.SCREEN_BRIGHTNESS_MODE,
                 Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
             )
-        } //128 == 100%
-          //12 == 50%
-          //4 == 25% ?? makes no fucking sense
+        }
 
-//        val newValue = when (brightClass) {
-//            BrightType.HIGH -> BrightnessUtils.convertGammaToLinear(1 / BrightnessUtils.GAMMA_SPACE_MAX)
-//            BrightType.MED -> BrightnessUtils.convertGammaToLinear(BrightnessUtils.GAMMA_SPACE_MAX)
-//            else -> BrightnessUtils.convertGammaToLinear((BrightnessUtils.GAMMA_SPACE_MAX * 0.5f).toInt())
-//        }
+        // cycle: current LOW -> med, MED -> high, HIGH -> back to low
         val newValue = when (brightClass) {
-            BrightType.HIGH -> BrightnessUtils.convertPercentageToRaw(1.0f)
-            BrightType.MED -> BrightnessUtils.convertPercentageToRaw(100.0f)
-            else -> 16//BrightnessUtils.convertPercentageToRaw(50.0f)
+            BrightType.LOW -> BrightnessUtils.convertGammaToLinear(BrightnessUtils.GAMMA_SPACE_MAX / 2)
+            BrightType.MED -> BrightnessUtils.convertGammaToLinear(BrightnessUtils.GAMMA_SPACE_MAX)
+            BrightType.HIGH -> BrightnessUtils.convertGammaToLinear(BrightnessUtils.GAMMA_SPACE_MAX / 10)
         }.coerceAtLeast(1)
 
         Log.i(TAG, "class is $brightClass - setting new brightness to $newValue")
 
-        Settings.System.SCREEN_BRIGHTNESS_MODE
         Settings.System.putInt(
             resolver,
             Settings.System.SCREEN_BRIGHTNESS,
@@ -152,6 +131,6 @@ class QuickSettingsBrightnessService : BaseTileService() {
     private fun getCurrentBrightness() = Settings.System.getFloat(
         resolver,
         Settings.System.SCREEN_BRIGHTNESS,
-        BrightnessUtils.GAMMA_SPACE_MAX / 2.0f
+        128f
     )
 }

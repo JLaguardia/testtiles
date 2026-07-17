@@ -6,11 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.drawable.Icon
-import android.media.AudioAttributes
 import android.media.AudioManager
-import android.media.RingtoneManager
-import android.os.VibrationEffect
-import android.os.Vibrator
 import android.service.quicksettings.Tile
 import android.util.Log
 import com.prismsoft.testtiles.R
@@ -29,48 +25,26 @@ class QuickSettingsSoundService : BaseTileService() {
     override fun onClick() {
         val am = getSystemService(AudioManager::class.java)
 
-        when (am.ringerMode) {
+        // Setting the ringer mode directly from a TileService is silently
+        // ignored by Android 17's background audio hardening, so hand the
+        // change off to a short-lived foreground service.
+        val targetMode = when (am.ringerMode) {
             AudioManager.RINGER_MODE_SILENT -> {
-                if(hasPermissions()) {
-                    am.ringerMode = AudioManager.RINGER_MODE_NORMAL
-                    ding()
-                }
+                if (hasPermissions()) AudioManager.RINGER_MODE_NORMAL else null
             }
             AudioManager.RINGER_MODE_VIBRATE -> {
-                when {
-                    hasPermissions() -> am.ringerMode = AudioManager.RINGER_MODE_SILENT
-                    else -> {
-                        am.ringerMode = AudioManager.RINGER_MODE_NORMAL
-                        ding()
-                    }
-                }
+                if (hasPermissions()) AudioManager.RINGER_MODE_SILENT
+                else AudioManager.RINGER_MODE_NORMAL
             }
-            else -> {
-                am.ringerMode = AudioManager.RINGER_MODE_VIBRATE
-                vibrate()
-            }
+            else -> AudioManager.RINGER_MODE_VIBRATE
         }
+
+        targetMode?.let { RingerModeService.start(this, it) }
     }
 
     override fun onStopListening() {
         applicationContext.unregisterReceiver(receiver)
         Log.d(TAG, "onStopListening")
-    }
-
-    private fun ding() {
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-        val ringer = RingtoneManager.getRingtone(applicationContext, uri)
-        ringer.play()
-    }
-
-    private fun vibrate() {
-        val vbr = getSystemService(Vibrator::class.java)
-        val attrs = AudioAttributes.Builder()
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .build()
-
-        vbr.vibrate(VibrationEffect.createOneShot(300, VibrationEffect.DEFAULT_AMPLITUDE), attrs)
     }
 
     override fun updateUi() {
