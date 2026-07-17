@@ -33,7 +33,7 @@ class QuickSettingsBrightnessService : BaseTileService() {
     override fun onClick() {
         val percentage = getBrightnessPercentage()
         if (canWriteSettings) {
-            setBrightnessToggle(getBrightnessClass(percentage))
+            setBrightnessToggle(getBrightnessClass(getCurrentBrightness().toInt()))
         }
 
         updateUi()
@@ -62,7 +62,8 @@ class QuickSettingsBrightnessService : BaseTileService() {
 
     override fun updateUi() {
         with(qsTile) {
-            val percentage = getBrightnessPercentage()
+//            val percentage = getBrightnessPercentage()
+            val percentage = getCurrentBrightness().toInt()
             setBrightnessTile(this, percentage)
             updateTile()
         }
@@ -76,18 +77,17 @@ class QuickSettingsBrightnessService : BaseTileService() {
 //        val percentage = gamma.toPercentValue(BrightnessUtils.GAMMA_SPACE_MAX)
         Log.d(TAG, "rawBrightness / perc: $rawBrightness / $percentage% | new: $gamma")
 
-        if(true) {
-            return when (rawBrightness.toInt()) {
-                in 0..3 -> 10
-                in 4..15 -> 50
-                else -> 90
-            }
+        return when (rawBrightness.toInt()) {
+            in 0..3 -> 10
+            in 4..15 -> 65
+            else -> 95
         }
-        return gamma.toInt()
+//        return gamma.toInt()
     }
 
     private fun setBrightnessTile(tile: Tile, percentage: Int) {
         val cls = getBrightnessClass(percentage)
+        Log.d(TAG, "got class $cls - percentage: $percentage")
         val (state, ic) = when (cls) {
             BrightType.HIGH -> Tile.STATE_ACTIVE to getIcon(R.drawable.ic_baseline_brightness_full)
             BrightType.MED -> Tile.STATE_ACTIVE to getIcon(R.drawable.ic_baseline_brightness_half)
@@ -126,10 +126,10 @@ class QuickSettingsBrightnessService : BaseTileService() {
         val newValue = when (brightClass) {
             BrightType.HIGH -> BrightnessUtils.convertPercentageToRaw(1.0f)
             BrightType.MED -> BrightnessUtils.convertPercentageToRaw(100.0f)
-            else -> 12//BrightnessUtils.convertPercentageToRaw(50.0f)
+            else -> 16//BrightnessUtils.convertPercentageToRaw(50.0f)
         }.coerceAtLeast(1)
 
-//        Log.i(TAG, "class is $brightClass - setting new brightness to $newValue")
+        Log.i(TAG, "class is $brightClass - setting new brightness to $newValue")
 
         Settings.System.SCREEN_BRIGHTNESS_MODE
         Settings.System.putInt(
@@ -140,9 +140,9 @@ class QuickSettingsBrightnessService : BaseTileService() {
     }
 
     private fun getBrightnessClass(percentage: Int) = when (percentage) {
-        in 80..100 -> BrightType.HIGH
-        in 30..79 -> BrightType.MED
-        else -> BrightType.LOW
+        in 0 .. 15  -> BrightType.LOW
+        in 16..89 -> BrightType.MED
+        else -> BrightType.HIGH
     }
 
     private enum class BrightType(val desc: String) { HIGH("High"), MED("Med"), LOW("Low") }
